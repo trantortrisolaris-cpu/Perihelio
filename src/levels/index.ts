@@ -20,6 +20,8 @@ export interface Level extends LevelData {
   world: string;
   line: number;
   ghosts: GhostMode;
+  /** Segundo en el que arranca el sistema. */
+  from?: number;
 }
 
 const RED = '#ff4b3e', SAND = '#e3b778', TEAL = '#5fb8ad', ROSE = '#e58fa0', BONE = '#d9d3c0', BLUE = '#6f9fd8';
@@ -489,7 +491,7 @@ export const WORLDS: World[] = [
         ],
       },
       {
-        id: 'perihelion', name: 'Perihelion', hint: 'The last one. Everything you know, in the dark.',
+        id: 'perihelion', name: 'Perihelium', hint: 'The last one. Everything you know, in the dark.',
         start: { x: 195, y: -338 }, pace: 0.45,
         belts: [{ a: 216, mid: 300, span: 260 }],
         bodies: [

@@ -1,17 +1,17 @@
-// Renderiza la música y cada efecto fuera de línea, mide su nivel y los guarda en .wav.
+// Renderiza cada efecto fuera de línea, mide su nivel y los guarda en .wav.
 // Uso (con npx vite --port 5199): node scripts/audio.cjs <carpeta>
 const { chromium } = require('playwright');
 const { writeFileSync } = require('fs');
 (async () => {
   const b = await chromium.launch(), p = await b.newPage();
   await p.goto('http://localhost:5199/');
-  const jobs = ['music', 'tap', 'aim', 'launch', 'warp', 'hit', 'bounce', 'crash', 'lost', 'star'];
+  const jobs = ['tap', 'aim', 'launch', 'warp', 'hit', 'bounce', 'crash', 'lost', 'star'];
   for (const j of jobs) {
     const r = await p.evaluate(async (j) => {
-      const a = await import('/src/audio.ts'), rate = 22050, secs = j === 'music' ? a.BAR * 4 : 4;
+      const a = await import('/src/audio.ts'), rate = 22050, secs = 4;
       const ctx = new OfflineAudioContext(2, rate * secs, rate), m = a.createMix(ctx);
-      m.music.gain.value = 0.5; m.fx.gain.value = 1;
-      if (j === 'music') for (let i = 0; i < 4; i++) a.playBar(m, i, i * a.BAR); else a.playEffect(m, j, 0.02, 0.6);
+      m.fx.gain.value = 1;
+      a.playEffect(m, j, 0.02, 0.6);
       const buf = await ctx.startRendering(), d = buf.getChannelData(0);
       let peak = 0, sum = 0, bad = 0;
       for (const v of d) { if (!Number.isFinite(v)) bad++; peak = Math.max(peak, Math.abs(v)); sum += v * v; }

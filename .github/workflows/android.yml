@@ -53,10 +53,10 @@ jobs:
             type=debug
           fi
           ./gradlew --no-daemon "assemble${type^}"
-          cp "app/build/outputs/apk/$type/app-$type.apk" "$RUNNER_TEMP/perihelio-$VERSION_CODE-$type.apk"
+          cp "app/build/outputs/apk/$type/app-$type.apk" "$RUNNER_TEMP/perihelium-$VERSION_CODE-$type.apk"
 
       - uses: actions/upload-artifact@v7
         with:
-          path: ${{ runner.temp }}/perihelio-*.apk
+          path: ${{ runner.temp }}/perihelium-*.apk
           archive: false # se descarga el .apk tal cual, sin zip
           if-no-files-found: error

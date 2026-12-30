@@ -1,5 +1,6 @@
 // Genera candidatos a nivel en los que apuntar recto no sirve y los filtra con el solucionador.
 // Uso: vite-node scripts/search.ts <receta> <semilla> <segundos>   (una línea JSON por candidato)
+import { POOL } from '../src/endless';
 import { Ephemeris, MAX_SPEED, type Body, type System } from '../src/sim/physics';
 import { naiveShot, solve, type Report } from '../src/sim/solver';
 
@@ -74,7 +75,7 @@ const no = (k: string) => { why[k] = (why[k] ?? 0) + 1; };
 let tried = 0;
 const emit = (r: Report, sys: System) => console.log(JSON.stringify({ med: r.medianWidth, max: r.bestWidth, good: +r.goodTimes.toFixed(2), curved: +r.curved.toFixed(2), multi: +r.multi.toFixed(2), warped: +r.warped.toFixed(2), dw: r.directWidth, fly: +r.flightSeconds.toFixed(1), sys }));
 
-// Los sistemas densos casi nunca salen bien al azar: se parte del mejor de varios y se muta.
+// Los sistemas densos casi nunca salen bien al azar: se parte de uno ya conocido, se revuelve y se muta.
 if (recipe === 'islands') {
   const rate = (sys: System) => {
     const r = solve(sys, { times: 6, every: 6.1, speeds: 4, stepDeg: 1, maxSeconds: 10, goodWidth: 2 });
@@ -92,9 +93,13 @@ if (recipe === 'islands') {
     return m;
   };
   while (Date.now() < end) {
-    let best = candidate(), score = rate(best);
-    for (let i = 0; i < 14; i++) { const c = candidate(), v = rate(c); if (v > score) { best = c; score = v; } }
-    for (let i = 0; i < 60 && Date.now() < end; i++) { const c = mutate(best), v = rate(c); if (v > score) { best = c; score = v; } }
+    const known = POOL.filter((p) => p.kind === 'islands').map((p) => p.sys);
+    const parent = known.length ? known[int(0, known.length - 1)] : null;
+    // Doce mutaciones seguidas bastan para que ya no se parezca al original.
+    const fresh = () => { if (!parent) return candidate(); let m = parent; for (let i = 0; i < 12; i++) m = mutate(m); return m; };
+    let best = fresh(), score = rate(best);
+    for (let i = 0; i < 9; i++) { const c = fresh(), v = rate(c); if (v > score) { best = c; score = v; } }
+    for (let i = 0; i < 22 && Date.now() < end; i++) { const c = mutate(best), v = rate(c); if (v > score) { best = c; score = v; } }
     const r = solve(best, { times: 14, every: 2.9, speeds: 7, stepDeg: 1, maxSeconds: 12, goodWidth: 2 });
     if (r.goodTimes >= 0.5 && r.multi >= 0.4 && r.directWidth <= 3) emit(r, best); else no(`final ${r.goodTimes.toFixed(2)}/${r.multi.toFixed(2)}/${r.directWidth}`);
   }

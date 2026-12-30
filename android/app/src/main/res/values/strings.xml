@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Perihelio</string>
-    <string name="title_activity_main">Perihelio</string>
+    <string name="app_name">Perihelium</string>
+    <string name="title_activity_main">Perihelium</string>
     <string name="package_name">io.github.trantortrisolaris.perihelio</string>
     <string name="custom_url_scheme">io.github.trantortrisolaris.perihelio</string>
 </resources>

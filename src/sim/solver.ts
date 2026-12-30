@@ -23,6 +23,8 @@ export interface Report {
   assisted: number;
   /** Zona más ancha de cada instante, en mediana. */
   medianWidth: number;
+  /** Zona más ancha en cada instante probado, en orden. */
+  widths: number[];
   maxImpact: number;
   /** Impacto más rápido sin pasar por el halo de ningún planeta. */
   maxDirect: number;
@@ -113,6 +115,6 @@ export function solve(sys: System, opts: { times?: number; every?: number; speed
     hitRate: hits / shots, goodTimes: good / times, bestWidth: best, naiveRate: naive / naiveN,
     curved: hits ? curved / hits : 0, multi: hits ? multi / hits : 0, warped: hits ? warped / hits : 0, directWidth,
     assisted: hits ? assisted / hits : 0, maxImpact, maxDirect,
-    medianWidth: widths.sort((a, b) => a - b)[times >> 1], flightSeconds: hits ? secs / hits : 0, example,
+    widths, medianWidth: [...widths].sort((a, b) => a - b)[times >> 1], flightSeconds: hits ? secs / hits : 0, example,
   };
 }

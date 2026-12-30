@@ -1,5 +1,5 @@
 // Juega en un navegador real contra el servidor de desarrollo.
-// Uso: node scripts/play.cjs <pc|movil> <carpeta de capturas> [parte de]   (reparte los niveles entre procesos: 0 2, 1 2)
+// Uso: node scripts/play.cjs <pc|movil> <carpeta de capturas> [parte de | endless]   (reparte los niveles entre procesos: 0 2, 1 2)
 const { chromium, devices } = require('playwright');
 const [, , kind, out, part = 0, of = 1] = process.argv;
 const url = 'http://localhost:5199/';
@@ -19,7 +19,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
     : type === 'move' ? page.mouse.move(x, y) : type === 'down' ? page.mouse.move(x, y).then(() => page.mouse.down()) : page.mouse.up();
   const shot = (n) => page.screenshot({ path: `${out}/${kind}-${n}.png` });
   const mode = () => page.evaluate(() => window.game?.mode);
-  const press = (t) => page.getByRole('button', { name: t }).click();
+  const press = (t) => page.getByRole('button', { name: t, exact: true }).click();
 
   await page.goto(url);
   await page.waitForSelector('#levels canvas');
@@ -64,11 +64,58 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
   const finish = () => page.waitForFunction(() => window.game?.mode === 'result', null, { timeout: 40000 });
   const outcome = () => page.evaluate(() => window.game.flight.outcome);
 
+  if (part === 'endless') {
+    const run = () => page.evaluate(() => window.run && { ...window.run });
+    const enter = async (sel) => { await page.locator(sel).click(); await page.waitForFunction(() => window.game); };
+    await enter('#mode-endless');
+    check((await run()).comets === 3, 'se empieza con 3 cometas');
+    await fire(true, 'infinito1');
+    check((await run()).comets === 2, 'lanzar gasta un cometa');
+    await finish();
+    check(await outcome() === 'hit' && (await run()).comets === 5, 'acertar a la primera devuelve tres');
+    await page.waitForTimeout(700);
+    await shot('infinito-premio');
+    await press('Next system');
+    await page.waitForFunction(() => window.game?.mode === 'watch');
+    check(await page.locator('#name').textContent() === 'System 2', 'pasa al sistema 2');
+    await fire(false);
+    await page.reload(); // cerrar en pleno vuelo
+    await page.waitForFunction(() => window.game);
+    check((await run()).comets === 4 && (await run()).stage === 2, 'recargar en vuelo no devuelve el cometa y conserva la partida');
+    for (let i = 0; i < 4; i++) {
+      await page.evaluate(() => { window.game.fast = true; });
+      await fire(false); await finish();
+      if (i < 3) await press('Try again');
+    }
+    check(await page.locator('#title').textContent() === 'Out of comets', `fin de partida: ${await page.locator('#text').textContent()}`);
+    await shot('infinito-fin');
+    const [x, y] = await box();
+    await ptr('down', x, y); await ptr('move', x + 90, y); await ptr('up');
+    check(await mode() === 'result', 'sin cometas no se puede lanzar');
+    await press('New run');
+    check((await run()).stage === 1 && (await run()).comets === 3, 'partida nueva');
+    await page.locator('#back').click();
+    await page.waitForFunction(() => !window.game);
+    check(/Best: 1 system/.test(await page.locator('#mode-endless').textContent()), 'el menú guarda el récord');
+    await enter('#mode-daily');
+    const seed = (await run()).seed;
+    for (let i = 0; i < 3; i++) { await fire(false); await finish(); if (i < 2) await press('Try again'); }
+    check(/Come back tomorrow/.test(await page.locator('#text').textContent()), 'el reto diario termina');
+    await press('Systems');
+    await page.waitForFunction(() => !window.game);
+    check(await page.locator('#mode-daily').isDisabled(), `reto diario: una partida al día (semilla ${seed})`);
+    await shot('menu-modos');
+    check(errors.length === 0, `sin errores de página ${errors.join(' | ')}`);
+    await browser.close();
+    return;
+  }
+
   await page.locator('#levels button').nth(2).click();
   await page.waitForFunction(() => window.game);
   await page.goBack();
   check(await page.locator('#menu').isVisible() && !(await page.evaluate(() => window.game)), 'atrás vuelve al menú');
 
+  await page.waitForFunction(() => window.sound.playing, null, { timeout: 8000 }).then(() => check(true, 'la música suena'), () => check(false, 'la música suena'));
   await page.locator('#menu [data-sound=music]').click();
   check(await page.locator('#play [data-sound=music]').getAttribute('aria-pressed') === 'false', 'la música se puede apagar');
 

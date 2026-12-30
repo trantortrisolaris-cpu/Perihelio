@@ -1,7 +1,9 @@
-# Perihelio (prototipo)
+# Perihelium (prototipo)
 
-Lanza un cometa por sistemas solares inventados hasta estrellarlo en el planeta rojo. 40 niveles en 8 mundos;
-el texto del juego está en inglés y toda la música y los efectos se sintetizan en `src/audio.ts`, sin archivos de audio.
+Lanza un cometa por sistemas solares inventados hasta estrellarlo en el planeta rojo. 40 niveles en 8 mundos,
+modo infinito y reto diario. El texto del juego está en inglés. La música es un bucle grabado con `scripts/music.cjs`.
+
+Para entender el código y sus reglas, empieza por `CLAUDE.md`.
 
 - `npm run dev`: juego en local · `npm run build`: un único `dist/index.html`
 - `npm test`: simulación y validez de los niveles

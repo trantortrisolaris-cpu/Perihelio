@@ -1,5 +1,5 @@
 import type { Level } from './levels';
-import { DT, Ephemeris, Flight, MAX_SPEED, MIN_SPEED, type Outcome, type Shot } from './sim/physics';
+import { DT, Ephemeris, Flight, MAX_SPEED, MIN_SPEED, TICKS, type Outcome, type Shot } from './sim/physics';
 import { predict, type Prediction } from './sim/predict';
 
 /** watch: el tiempo corre · hold: congelado en el último lanzamiento · aim: apuntando */
@@ -22,7 +22,9 @@ export const starsFor = (attempts: number) => (attempts <= 3 ? 3 : attempts <= 8
 
 export class Game {
   mode: Mode = 'watch';
-  tick = 0;
+  tick: number;
+  /** Partida terminada: ya no se puede apuntar. */
+  over = false;
   attempts = 0;
   shot: Shot;
   flight: Flight | null = null;
@@ -40,6 +42,7 @@ export class Game {
   private cached: { key: string; p: Prediction } | null = null;
 
   constructor(readonly level: Level) {
+    this.tick = this.startTick;
     this.eph = new Ephemeris(level);
     this.shot = {
       angle: Math.atan2(-level.start.y, -level.start.x),
@@ -47,11 +50,13 @@ export class Game {
     };
   }
 
+  private get startTick() { return Math.round((this.level.from ?? 0) * TICKS); }
+
   private set(m: Mode) { this.mode = m; this.onChange(); }
 
   /** Congela el tiempo y empieza a apuntar. Tras un fallo, desde el mismo instante. */
   beginAim(): boolean {
-    if (this.mode === 'fly' || (this.mode === 'result' && this.flight?.outcome === 'hit')) return false;
+    if (this.over || this.mode === 'fly' || (this.mode === 'result' && this.flight?.outcome === 'hit')) return false;
     if (this.mode === 'result') this.retry();
     if (this.mode !== 'aim') { this.from = this.mode; this.set('aim'); }
     return true;
@@ -88,7 +93,7 @@ export class Game {
 
   /** Rebobina el sistema al principio. Los intentos siguen contando. */
   rewind() {
-    this.tick = 0;
+    this.tick = this.startTick;
     this.flight = null;
     this.set('watch');
   }

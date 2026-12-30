@@ -2,18 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Perihelio</title>
-<meta name="claude:search" content="Orbital puzzle game. You launch a comet through invented solar systems and the gravity of moving suns and planets bends its path into the red planet. Forty levels in eight worlds, with asteroid belts, wormholes, shielded targets and binary suns, while the trajectory line gets shorter until it disappears. Retro space poster look in deep teal, cream and red, with ambient music. A gravity slingshot aiming game.">
+<title>Perihelium</title>
+<meta name="claude:search" content="Orbital puzzle game. You launch a comet through invented solar systems and the gravity of moving suns and planets bends its path into the red planet. Forty levels in eight worlds plus an endless mode and a daily challenge, with asteroid belts, wormholes, shielded targets and binary suns, while the trajectory line gets shorter until it disappears. Retro space poster look in deep teal, cream and red, with ambient music. A gravity slingshot aiming game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 </head>
 <body>
 <main id="menu">
-  <h1>Perihelio</h1>
+  <h1>Perihelium</h1>
   <div class="switches">
     <button data-sound="music" aria-label="Music"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path class="off" d="M3 3l18 18"/></svg></button>
     <button data-sound="effects" aria-label="Sound effects"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M3 3l18 18"/></svg></button>
   </div>
   <p><span>Launch the comet and let gravity carry it to the red planet. Each world shows you a little less of the way.</span></p>
+  <div id="modes"></div>
   <div id="levels"></div>
 </main>
 <main id="play" hidden>

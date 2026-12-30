@@ -1,8 +1,11 @@
-// Música y efectos sintetizados: ni un solo archivo de audio.
-// Las funciones reciben el contexto para poder renderizarlas también fuera de línea (scripts/audio.cjs).
+// La música es un bucle grabado (src/assets/music.mp3, generado por scripts/music.cjs): sintetizarla
+// en directo se entrecortaba en el móvil. Los efectos sí se sintetizan, porque son breves.
+// Las funciones reciben el contexto para poder renderizarlas también fuera de línea.
+import musicUrl from './assets/music.mp3?inline';
+import loop from './assets/music.json';
 
 type Ctx = BaseAudioContext;
-const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+export const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
 export interface Mix {
   ctx: Ctx;
@@ -28,7 +31,7 @@ export function createMix(ctx: Ctx): Mix {
   const n = noise.getChannelData(0);
   for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
 
-  const hall = ctx.createBuffer(2, rate * 3, rate);
+  const hall = ctx.createBuffer(2, Math.round(rate * 1.4), rate);
   for (let ch = 0; ch < 2; ch++) {
     const d = hall.getChannelData(ch);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3.2;
@@ -40,9 +43,9 @@ export function createMix(ctx: Ctx): Mix {
   return { ctx, music, tone, fx, space, noise };
 }
 
-interface Note { type?: OscillatorType; from: number; to?: number; at: number; attack?: number; hold?: number; release: number; vol: number; detune?: number; wet?: number }
+export interface Note { type?: OscillatorType; from: number; to?: number; at: number; attack?: number; hold?: number; release: number; vol: number; detune?: number; wet?: number }
 
-function note(m: Mix, bus: GainNode, o: Note) {
+export function note(m: Mix, bus: GainNode, o: Note) {
   const { ctx } = m, osc = ctx.createOscillator(), g = ctx.createGain();
   const a = o.attack ?? 0.005, end = o.at + a + (o.hold ?? 0) + o.release;
   osc.type = o.type ?? 'sine';
@@ -107,33 +110,6 @@ export function playEffect(m: Mix, e: Effect, at: number, k = 0) {
   }
 }
 
-// Acordes abiertos en re: bajo y cuatro voces. Lentos, sin cierre, como una órbita.
-const CHORDS = [
-  [38, 57, 62, 64, 69], [34, 58, 62, 65, 72], [31, 55, 62, 67, 69], [33, 57, 60, 64, 71],
-  [38, 57, 62, 66, 73], [35, 57, 62, 66, 69], [31, 55, 59, 66, 69], [33, 57, 62, 64, 67],
-];
-export const BAR = 7.2; // segundos por acorde
-const STEPS = 16;
-
-/** Azar repetible: la melodía varía de vuelta en vuelta pero no depende del reloj. */
-const roll = (i: number) => { const v = Math.sin(i * 91.7 + 4.1) * 24634.63; return v - Math.floor(v); };
-
-export function playBar(m: Mix, bar: number, at: number) {
-  const chord = CHORDS[bar % CHORDS.length], n = (o: Note) => note(m, m.music, o);
-  n({ from: hz(chord[0]), at, attack: 0.6, hold: BAR - 2, release: 2.4, vol: 0.2 });
-  for (const p of chord.slice(1)) {
-    for (const detune of [-6, 6]) n({ from: hz(p), at, attack: 2.2, hold: BAR - 3, release: 3.6, vol: 0.021, type: 'sawtooth', detune, wet: 0.35 });
-  }
-  // Campanillas: caen sobre notas del acorde, una octava arriba, con un eco.
-  for (let i = 0; i < STEPS; i++) {
-    const r = roll(bar * STEPS + i);
-    if (r > (i % 4 === 0 ? 0.6 : 0.27)) continue;
-    const p = chord[1 + Math.floor(roll(bar * 97 + i * 13) * 4)] + (roll(bar + i * 7) < 0.35 ? 24 : 12);
-    const t = at + (i * BAR) / STEPS;
-    for (const [k, v] of [[0, 1], [1, 0.4], [2, 0.16]]) n({ from: hz(p), at: t + k * (BAR / STEPS) * 1.5, release: 1.1, vol: 0.055 * v, type: 'triangle', wet: 0.5 });
-  }
-}
-
 /** Zumbido del vuelo: sube de tono con la velocidad. */
 class Drone {
   private osc: OscillatorNode;
@@ -160,8 +136,7 @@ export class Sound {
   effects = true;
   private mix: Mix | null = null;
   private drone: Drone | null = null;
-  private bar = 0;
-  private next = 0;
+  private track: AudioBufferSourceNode | null = null;
   private lastTick = 0;
 
   constructor() {
@@ -171,7 +146,6 @@ export class Sound {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void this.live?.suspend(); else this.wake();
     });
-    setInterval(() => this.schedule(), 400);
   }
 
   private get live() { return this.mix?.ctx as AudioContext | undefined; }
@@ -179,10 +153,11 @@ export class Sound {
   private wake() {
     if (!this.mix) {
       if (typeof AudioContext === 'undefined') return;
-      this.mix = createMix(new AudioContext());
+      this.mix = createMix(new AudioContext({ latencyHint: 'balanced' }));
       this.drone = new Drone(this.mix);
       this.mix.music.gain.value = 0;
       this.apply();
+      void this.loadMusic(this.mix);
     }
     if (this.live!.state !== 'running' && !document.hidden) this.live!.resume().catch(() => {});
   }
@@ -190,7 +165,7 @@ export class Sound {
   private apply() {
     if (!this.mix) return;
     const t = this.mix.ctx.currentTime;
-    this.mix.music.gain.setTargetAtTime(this.music ? 0.5 : 0, t, this.music ? 0.8 : 0.1);
+    this.mix.music.gain.setTargetAtTime(this.music ? 0.28 : 0, t, this.music ? 0.8 : 0.1);
     this.mix.fx.gain.setTargetAtTime(this.effects ? 1 : 0, t, 0.02);
   }
 
@@ -201,12 +176,22 @@ export class Sound {
     this.apply();
   }
 
-  private schedule() {
-    const c = this.live;
-    if (!this.mix || !c || c.state !== 'running' || !this.music) return;
-    if (this.next < c.currentTime) this.next = c.currentTime + 0.1;
-    if (this.next < c.currentTime + 1) { playBar(this.mix, this.bar++, this.next); this.next += BAR; }
+  /** Bucle sin costura: el archivo trae un margen repetido a cada lado y se gira dentro de él,
+   *  así que da igual el silencio que añada el códec al principio. */
+  private async loadMusic(m: Mix) {
+    const bytes = Uint8Array.from(atob(musicUrl.slice(musicUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    try {
+      const src = m.ctx.createBufferSource();
+      src.buffer = await m.ctx.decodeAudioData(bytes.buffer);
+      src.loop = true; src.loopStart = loop.start; src.loopEnd = loop.start + loop.length;
+      src.connect(m.music);
+      src.start(0, loop.start);
+      this.track = src;
+    } catch { /* sin música se juega igual */ }
   }
+
+  /** Para las pruebas. */
+  get playing() { return !!this.track && this.live?.state === 'running'; }
 
   play(e: Effect, k = 0, delay = 0) {
     if (!this.mix || !this.effects || this.live!.state !== 'running') return;
