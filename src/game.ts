@@ -33,13 +33,14 @@ export class Game {
   since = 0;
   readonly eph: Ephemeris;
   onChange: () => void = () => {};
+  onWarp: () => void = () => {};
   private launchTick = 0;
   private acc = 0;
   private from: Mode = 'watch';
   private cached: { key: string; p: Prediction } | null = null;
 
   constructor(readonly level: Level) {
-    this.eph = new Ephemeris(level.bodies);
+    this.eph = new Ephemeris(level);
     this.shot = {
       angle: Math.atan2(-level.start.y, -level.start.x),
       speed: (MIN_SPEED + MAX_SPEED) / 2,
@@ -109,7 +110,9 @@ export class Game {
       this.acc -= DT;
       if (this.mode === 'watch') { this.tick++; continue; }
       const f = this.flight!;
+      const warps = f.warps;
       f.step();
+      if (f.warps > warps) this.onWarp();
       this.tick = f.tick;
       if (f.steps % TRAIL_STRIDE === 0 || f.outcome) this.trail.push(f.c.x, f.c.y);
       if (f.outcome) { this.finish(f); return; }

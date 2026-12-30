@@ -1,7 +1,8 @@
 import type { Game } from './game';
 
 const DEAD = 18; // px: por debajo, soltar cancela
-const FULL = 150; // px: potencia máxima
+const NEAR = 60; // px: potencia mínima; más cerca, un píxel movería demasiado el ángulo
+const FULL = 190; // px: potencia máxima
 
 /** Un solo puntero para dedo y ratón, más teclado. El arrastre es relativo: vale tocar donde sea. */
 export function bindInput(canvas: HTMLCanvasElement, game: () => Game | null) {
@@ -17,7 +18,7 @@ export function bindInput(canvas: HTMLCanvasElement, game: () => Game | null) {
     if (e.pointerId !== id) return;
     const dx = e.clientX - x0, dy = e.clientY - y0, d = Math.hypot(dx, dy);
     armed = d >= DEAD;
-    if (armed) game()?.setAim(Math.atan2(dy, dx), (d - DEAD) / (FULL - DEAD));
+    if (armed) game()?.setAim(Math.atan2(dy, dx), (d - NEAR) / (FULL - NEAR));
   });
   const end = (fire: boolean) => (e: PointerEvent) => {
     if (e.pointerId !== id) return;

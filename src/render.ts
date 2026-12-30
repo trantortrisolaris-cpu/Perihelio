@@ -1,8 +1,8 @@
 import type { Game } from './game';
 import type { Level } from './levels';
-import { BELT_R, DT, Ephemeris, HALO, type Belt, type Body } from './sim/physics';
+import { BELT_R, DT, Ephemeris, haloR, type Belt, type Body } from './sim/physics';
 
-const INK = '#f6ecd4', RED = '#ff4b3e', SUN = '#ffe3a1';
+const INK = '#f6ecd4', RED = '#ff4b3e', SUN = '#ffe3a1', MINT = '#7fe8cf';
 const VIEW = 428; // medio lado del mundo que siempre se ve
 const TAU = Math.PI * 2;
 type Ctx = CanvasRenderingContext2D;
@@ -96,10 +96,14 @@ export function drawPreview(canvas: HTMLCanvasElement, level: Level) {
   const { c, w, h } = fit(canvas);
   const s = Math.min(w, h) / (VIEW * 1.92);
   c.translate(w / 2, h / 2); c.scale(s, s);
-  const p = new Ephemeris(level.bodies).at(0);
+  const p = new Ephemeris(level).at(0);
   drawOrbits(c, level.bodies, p, s);
   drawBelts(c, level.belts, 1.7);
-  level.bodies.forEach((b, i) => drawBody(c, { ...b, r: b.r * 1.5 }, p[i * 2], p[i * 2 + 1], s));
+  drawLinks(c, level.bodies, p, s);
+  level.bodies.forEach((b, i) => {
+    const big = { ...b, r: b.r * 1.4 };
+    if (b.kind === 'hole') drawHole(c, big, p[i * 2], p[i * 2 + 1], s, 0); else drawBody(c, big, p[i * 2], p[i * 2 + 1], s);
+  });
   c.fillStyle = INK; circle(c, level.start.x, level.start.y, 11); c.fill();
 }
 
@@ -126,7 +130,33 @@ function drawArrow(c: Ctx, x: number, y: number, angle: number, len: number, col
 
 function path(c: Ctx, pts: number[]) {
   c.beginPath(); c.moveTo(pts[0], pts[1]);
-  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  for (let i = 2; i < pts.length; i += 2) {
+    // Un salto así de largo solo puede ser un agujero de gusano: la estela se corta.
+    const jump = Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]) > 34;
+    if (jump) c.moveTo(pts[i], pts[i + 1]); else c.lineTo(pts[i], pts[i + 1]);
+  }
+}
+
+function drawHole(c: Ctx, b: Body, x: number, y: number, px: number, turn: number) {
+  c.fillStyle = '#020c0f'; circle(c, x, y, b.r); c.fill();
+  c.lineCap = 'round';
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * TAU + turn * (1 + (k % 3) * 0.4), r = b.r * (0.5 + (k % 3) * 0.27);
+    c.strokeStyle = alpha(MINT, 0.35 + (k % 3) * 0.28); c.lineWidth = Math.max(1.5 / px, b.r * 0.11);
+    c.beginPath(); c.arc(x, y, r, a, a + 0.75); c.stroke();
+  }
+  c.strokeStyle = MINT; c.lineWidth = Math.max(1.5 / px, 2); circle(c, x, y, b.r); c.stroke();
+}
+
+/** Une las dos bocas de cada agujero de gusano. */
+function drawLinks(c: Ctx, bodies: Body[], p: Float64Array, px: number) {
+  bodies.forEach((b, i) => {
+    const j = b.link;
+    if (j === undefined || j < i) return;
+    c.setLineDash([2 / px, 7 / px]); c.lineCap = 'round'; c.strokeStyle = alpha(MINT, 0.6); c.lineWidth = 1.5 / px;
+    c.beginPath(); c.moveTo(p[i * 2], p[i * 2 + 1]); c.lineTo(p[j * 2], p[j * 2 + 1]); c.stroke();
+    c.setLineDash([]);
+  });
 }
 
 export function render(canvas: HTMLCanvasElement, g: Game, now: number) {
@@ -145,12 +175,13 @@ export function render(canvas: HTMLCanvasElement, g: Game, now: number) {
 
   bodies.forEach((b, i) => {
     if (b.kind === 'rock') return;
-    const x = p[i * 2], y = p[i * 2 + 1];
-    c.fillStyle = alpha(b.color ?? SUN, 0.1); circle(c, x, y, b.r * HALO); c.fill();
-    c.strokeStyle = alpha(b.color ?? SUN, 0.22); c.lineWidth = 1 / s; c.stroke();
+    const x = p[i * 2], y = p[i * 2 + 1], tint = b.kind === 'hole' ? MINT : SUN;
+    c.fillStyle = alpha(b.color ?? tint, b.kind === 'sun' ? 0.07 : 0.1); circle(c, x, y, haloR(b)); c.fill();
+    c.strokeStyle = alpha(b.color ?? tint, 0.22); c.lineWidth = 1 / s; c.stroke();
   });
   drawOrbits(c, bodies, p, s);
   drawBelts(c, g.level.belts);
+  drawLinks(c, bodies, p, s);
 
   // Rastro corto tras cada planeta: enseña sentido y velocidad aun con el tiempo parado.
   bodies.forEach((b, i) => {
@@ -158,7 +189,7 @@ export function render(canvas: HTMLCanvasElement, g: Game, now: number) {
     c.lineCap = 'round';
     for (let k = 0; k < 10; k++) {
       const q0 = g.eph.exact((g.tick - k * 9) * DT), q1 = g.eph.exact((g.tick - (k + 1) * 9) * DT);
-      c.strokeStyle = alpha(b.color ?? SUN, 0.6 * (1 - k / 10)); c.lineWidth = Math.max(2 / s, b.r * 0.28);
+      c.strokeStyle = alpha(b.color ?? (b.kind === 'hole' ? MINT : SUN), 0.6 * (1 - k / 10)); c.lineWidth = Math.max(2 / s, b.r * 0.28);
       c.beginPath(); c.moveTo(q0[i * 2], q0[i * 2 + 1]); c.lineTo(q1[i * 2], q1[i * 2 + 1]); c.stroke();
     }
   });
@@ -208,7 +239,7 @@ export function render(canvas: HTMLCanvasElement, g: Game, now: number) {
         for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(x, y, b.r + 6, (k * TAU) / 6 + 0.12, ((k + 1) * TAU) / 6 - 0.12); c.stroke(); }
       }
     }
-    drawBody(c, b, x, y, s);
+    if (b.kind === 'hole') drawHole(c, b, x, y, s, calm.matches ? 0 : now * -1.1); else drawBody(c, b, x, y, s);
   });
 
   const f = g.flight;

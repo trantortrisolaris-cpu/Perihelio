@@ -30,7 +30,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
   const aim = (want) => page.evaluate(async (want) => {
     const { Flight, MIN_SPEED, MAX_SPEED } = await import('/src/sim/physics.ts');
     const g = window.game, c = Math.atan2(-g.level.start.y, -g.level.start.x), found = [];
-    for (const k of [0.3, 0.5, 0.7, 1]) {
+    for (const k of [0, 0.15, 0.3, 0.5, 0.7, 1]) {
       let run = [];
       for (let a = -80; a <= 81; a++) {
         const angle = c + (a * Math.PI) / 180;
@@ -47,8 +47,8 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
       const [x, y] = await box();
       await ptr('down', x, y);
       const s = await aim(want);
-      if (s && s.n >= 3) {
-        const d = 18 + 132 * s.k;
+      if (s && s.n >= (i < 25 ? 3 : 2)) {
+        const d = 60 + 130 * s.k;
         await ptr('move', x + Math.cos(s.angle) * d * 0.5, y + Math.sin(s.angle) * d * 0.5);
         await ptr('move', x + Math.cos(s.angle) * d, y + Math.sin(s.angle) * d);
         await page.waitForTimeout(60);
@@ -69,6 +69,9 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
   await page.goBack();
   check(await page.locator('#menu').isVisible() && !(await page.evaluate(() => window.game)), 'atrás vuelve al menú');
 
+  await page.locator('#menu [data-sound=music]').click();
+  check(await page.locator('#play [data-sound=music]').getAttribute('aria-pressed') === 'false', 'la música se puede apagar');
+
   // Ciclo de fallar y corregir en el nivel 2.
   await page.locator('#levels button').nth(1).click();
   await page.waitForTimeout(400);
@@ -81,19 +84,20 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
   check(await mode() === 'watch', 'soltar sin mover cancela');
   await fire(false, 'apuntar');
   check(await mode() === 'fly', 'arrastrar y soltar lanza');
-  await press('Acelerar x3');
+  await press('Speed up x3');
   const launched = await page.evaluate(() => window.game.flight.launchTick);
   await finish();
   await page.waitForTimeout(700);
   await shot('fallo');
   check(await outcome() !== 'hit', `tiro malo: ${await page.locator('#title').textContent()} / ${await page.locator('#text').textContent()}`);
-  await press('Reintentar');
+  await press('Try again');
   check(await page.evaluate(() => window.game.tick) === launched, 'reintentar vuelve al mismo instante');
   await shot('reintento');
-  await press('Dejar correr el tiempo');
+  await press('Let time run');
 
   // Los niveles, con tiros reales.
   let played = 0;
+  const g_shot = [11, 16, 25];
   const n = await page.locator('#levels button').count();
   for (let i = +part; i < n; i += +of) {
     played++;
@@ -102,7 +106,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
     await page.locator('#levels button').nth(i).click();
     await page.waitForFunction(() => window.game);
     const fired = await fire(true, `nivel${i + 1}`);
-    if (fired && i === 15) { await page.waitForTimeout(900); await shot('vuelo16'); }
+    if (fired && g_shot.includes(i)) { await page.waitForTimeout(900); await shot(`vuelo${i + 1}`); }
     if (fired && await mode() === 'fly') await page.evaluate(() => { window.game.fast = true; });
     if (fired) await finish();
     check(fired && await outcome() === 'hit', `nivel ${i + 1} superado`);

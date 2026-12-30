@@ -3,15 +3,16 @@
 
 export const TICKS = 120; // por segundo
 export const DT = 1 / TICKS;
-export const GRAVITY = 640; // masa gravitatoria = GRAVITY * radio², igual en todos los niveles
-export const HALO = 4; // a 4 radios del centro la atracción es de 40 u/s² para cualquier cuerpo
+export const GRAVITY = 640; // masa gravitatoria = GRAVITY * densidad * radio², igual en todos los niveles
 export const COMET_R = 5;
 export const MIN_SPEED = 50;
 export const MAX_SPEED = 150;
 export const OUT_R = 620;
 export const MAX_FLIGHT = 20 * TICKS;
 
-export type Kind = 'sun' | 'planet' | 'target' | 'rock';
+export type Kind = 'sun' | 'planet' | 'target' | 'rock' | 'hole';
+
+const DENSITY: Record<Kind, number> = { sun: 2.5, planet: 1, target: 1, rock: 1, hole: 1.5 };
 
 export interface Body {
   kind: Kind;
@@ -27,6 +28,8 @@ export interface Body {
   dir?: 1 | -1;
   /** Índice del cuerpo alrededor del que gira (lunas). Debe ir antes en la lista. */
   parent?: number;
+  /** Agujeros de gusano: índice de la otra boca. */
+  link?: number;
 }
 
 /** Arco de rocas alrededor del centro. No atrae; destruye el cometa. */
@@ -58,6 +61,8 @@ export interface System {
   start: { x: number; y: number };
   /** Velocidad mínima para romper el blindaje del objetivo. */
   shield?: number;
+  /** Ritmo de las órbitas: 1 es el normal, 0.3 muy lento. */
+  pace?: number;
 }
 
 export interface Shot {
@@ -69,18 +74,23 @@ export interface Comet { x: number; y: number; vx: number; vy: number }
 
 export type Outcome = 'hit' | 'bounce' | 'crash' | 'lost' | 'timeout';
 
-export const gm = (b: Body) => GRAVITY * b.r * b.r;
+export const gm = (b: Body) => GRAVITY * DENSITY[b.kind] * b.r * b.r;
+/** Radio del halo: donde la atracción baja a 40 u/s², para cualquier cuerpo. */
+export const haloR = (b: Body) => Math.sqrt(gm(b) / 40);
 
 /** Posiciones de los cuerpos en cada tick, con caché para no repetir trigonometría. */
 export class Ephemeris {
   readonly n: number;
+  private readonly bodies: Body[];
   private readonly omega: number[];
   private readonly cache: (Float64Array | undefined)[] = [];
   private static readonly LIMIT = 30000;
 
-  constructor(readonly bodies: Body[]) {
+  constructor({ bodies, pace = 1 }: Pick<System, 'bodies' | 'pace'>) {
+    this.bodies = bodies;
     this.n = bodies.length;
-    const suns = bodies.filter((b) => b.kind === 'sun').reduce((s, b) => s + gm(b), 0);
+    // El ritmo orbital no sigue la masa real de los soles: con ella los planetas irían demasiado deprisa.
+    const suns = bodies.filter((b) => b.kind === 'sun').reduce((s, b) => s + GRAVITY * b.r * b.r, 0) * pace * pace;
     this.omega = bodies.map((b) => {
       if (!b.a) return 0;
       let m = suns;
@@ -121,6 +131,10 @@ export class Flight {
   outcome: Outcome | null = null;
   /** Cuerpo contra el que ha chocado. */
   struck = -1;
+  /** Veces que ha cruzado un agujero de gusano. */
+  warps = 0;
+  private mouth = -1;
+  private cool = 0;
   /** Ha chocado con un cinturón de rocas. */
   hitBelt = false;
   impactSpeed = 0;
@@ -168,22 +182,27 @@ export class Flight {
     this.tick++; this.steps++;
 
     // Colisión sobre el segmento recorrido en relación con cada cuerpo.
-    let first = 2;
+    let first = 2, enter = -1;
     for (let i = 0; i < this.eph.n; i++) {
       const rx = x0 - p0[i * 2], ry = y0 - p0[i * 2 + 1];
       const sx = c.x - p1[i * 2] - rx, sy = c.y - p1[i * 2 + 1] - ry;
-      const R = this.sys.bodies[i].r + COMET_R;
+      const hole = this.sys.bodies[i].kind === 'hole';
+      const R = this.sys.bodies[i].r + (hole ? 0 : COMET_R);
       const A = sx * sx + sy * sy, B = rx * sx + ry * sy;
       const u = A > 0 ? Math.max(0, Math.min(1, -B / A)) : 0;
       const ex = rx + sx * u, ey = ry + sy * u;
       const d = Math.sqrt(ex * ex + ey * ey) - R;
       if (d < this.near[i]) { this.near[i] = d; this.nearTick[i] = this.tick; }
-      if (d <= 0) {
+      if (d <= 0 && hole) {
+        if (!(this.cool > 0 && this.mouth === i)) enter = i;
+      } else if (d <= 0) {
         const C = rx * rx + ry * ry - R * R;
         const at = C <= 0 || A === 0 ? 0 : (-B - Math.sqrt(Math.max(0, B * B - A * C))) / A;
         if (at < first) { first = at; this.struck = i; }
       }
     }
+    if (this.cool > 0) this.cool--;
+    if (enter >= 0 && this.struck < 0) this.warp(enter, p1);
     this.accel(p1);
     c.vx += this.ax * DT / 2; c.vy += this.ay * DT / 2;
 
@@ -197,6 +216,14 @@ export class Flight {
     } else if (c.x * c.x + c.y * c.y > OUT_R * OUT_R) this.outcome = 'lost';
     else if (this.steps >= MAX_FLIGHT) this.outcome = 'timeout';
     return this.outcome;
+  }
+
+  /** Sale por la otra boca como si la hubiera atravesado en línea recta: misma velocidad, lado opuesto. */
+  private warp(i: number, p: Float64Array) {
+    const j = this.sys.bodies[i].link!, r = this.sys.bodies[j].r, c = this.c;
+    const ox = c.x - p[i * 2], oy = c.y - p[i * 2 + 1], d = Math.sqrt(ox * ox + oy * oy) || 1;
+    c.x = p[j * 2] - (ox / d) * r; c.y = p[j * 2 + 1] - (oy / d) * r;
+    this.mouth = j; this.cool = 8; this.warps++;
   }
 
   run(maxSteps = MAX_FLIGHT): Outcome | null {

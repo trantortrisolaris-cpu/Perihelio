@@ -10,7 +10,7 @@ const row = (id: string) => {
   const r = solve(LEVELS.find((l) => l.id === id)!);
   return {
     nivel: id, aciertos: pct(r.hitRate), instantes: pct(r.goodTimes), mediana: r.medianWidth + '°', max: r.bestWidth + '°',
-    desviados: pct(r.curved), 'zona recta': r.directWidth + '°', recto: pct(r.naiveRate), asistidos: pct(r.assisted), vmax: Math.round(r.maxImpact), vdirecto: Math.round(r.maxDirect),
+    desviados: pct(r.curved), giros: pct(r.multi), gusano: pct(r.warped), 'zona recta': r.directWidth + '°', recto: pct(r.naiveRate), asistidos: pct(r.assisted), vmax: Math.round(r.maxImpact), vdirecto: Math.round(r.maxDirect),
     vuelo: r.flightSeconds.toFixed(1) + 's',
   };
 };

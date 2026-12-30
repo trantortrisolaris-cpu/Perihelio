@@ -1,4 +1,4 @@
-import { Ephemeris, Flight, HALO, TICKS, type Outcome, type Shot, type System } from './physics';
+import { Ephemeris, Flight, haloR, TICKS, type Outcome, type Shot, type System } from './physics';
 
 export type GhostMode = 'all' | 'target' | 'none';
 export interface Ghost { body: number; x: number; y: number }
@@ -26,7 +26,7 @@ export function predict(sys: System, eph: Ephemeris, tick: number, shot: Shot, s
       if (b.kind === 'sun' || b.a === 0) return;
       const isTarget = i === f.targetIndex;
       // Solo los planetas que de verdad doblan la línea; el resto sería ruido.
-      if (!isTarget && (mode === 'target' || f.near[i] > b.r * (HALO - 1))) return;
+      if (!isTarget && (mode === 'target' || f.near[i] > haloR(b) - b.r)) return;
       const p = eph.at(f.nearTick[i]);
       ghosts.push({ body: i, x: p[i * 2], y: p[i * 2 + 1] });
     });

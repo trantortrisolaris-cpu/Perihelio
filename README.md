@@ -1,11 +1,14 @@
 # Perihelio (prototipo)
 
-Lanza un cometa por sistemas solares inventados hasta estrellarlo en el planeta rojo.
+Lanza un cometa por sistemas solares inventados hasta estrellarlo en el planeta rojo. 40 niveles en 8 mundos;
+el texto del juego está en inglés y toda la música y los efectos se sintetizan en `src/audio.ts`, sin archivos de audio.
 
 - `npm run dev`: juego en local · `npm run build`: un único `dist/index.html`
 - `npm test`: simulación y validez de los niveles
 - `npm run levels`: tabla de dificultad de cada nivel, calculada por el solucionador
-- `npx vite-node scripts/search.ts <mundo> <semilla> <segundos>`: propone niveles nuevos ya filtrados
+- `npx vite-node scripts/search.ts <receta> <semilla> <segundos>`: propone niveles nuevos ya filtrados (recetas: `light`, `dance`, `islands`, `worm`, `giants`, `sling`, `binary`)
+- `npx vite-node scripts/windows.ts 0 1`: en qué momentos hay un tiro cómodo en los mundos difíciles
+- `node scripts/audio.cjs <carpeta>`: guarda la música y los efectos en `.wav` y mide su nivel
 - `node scripts/play.cjs pc|movil <carpeta> [parte de]`: juega los niveles en un navegador (necesita Playwright y `npx vite --port 5199`)
 
 Los niveles son datos en `src/levels/index.ts`. Tras tocar uno, mira `npm run levels`:

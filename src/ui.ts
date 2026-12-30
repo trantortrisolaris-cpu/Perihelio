@@ -1,6 +1,7 @@
 import { Game, starsFor } from './game';
 import { bindInput } from './input';
 import { LEVELS, WORLDS } from './levels';
+import { Sound, type Effect } from './audio';
 import { drawPreview, render } from './render';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -14,16 +15,20 @@ const save = load();
 function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* sin almacenamiento se juega igual */ } }
 
 const star = (on: boolean) => `<svg viewBox="0 0 20 20" class="${on ? 'on' : ''}" aria-hidden="true"><path d="M10 1.5l2.6 5.5 6 .8-4.4 4.2 1.1 6L10 15.1 4.7 18l1.1-6L1.4 7.8l6-.8z"/></svg>`;
-const stars = (n: number) => `<span class="stars" role="img" aria-label="${n} de 3 estrellas">${[1, 2, 3].map((i) => star(i <= n)).join('')}</span>`;
-const lineText = (l: { line: number }) => (l.line >= 20 ? 'Línea completa' : l.line === 0 ? 'Sin línea' : `Línea de ${String(l.line).replace('.', ',')} s`);
+const stars = (n: number) => `<span class="stars" role="img" aria-label="${n} of 3 stars">${[1, 2, 3].map((i) => star(i <= n)).join('')}</span>`;
+const lineText = (l: { line: number }) => (l.line >= 20 ? 'Full line' : l.line === 0 ? 'No line' : `${l.line} s line`);
 
 let game: Game | null = null;
 let index = 0;
+const sound = new Sound();
+let aimed = '';
 
 const canvas = $<HTMLCanvasElement>('sky');
 
 function menu() {
   game = null;
+  sound.frozen(false);
+  sound.flight(0);
   $('play').hidden = true;
   $('menu').hidden = false;
   let i = 0;
@@ -47,26 +52,40 @@ function open(i: number) {
   $('name').textContent = l.name;
   $('world').textContent = `${l.world} · ${lineText(l)}`;
   game = new Game(l);
-  game.onChange = panel;
+  game.onChange = () => { cues(game!); panel(); };
+  game.onWarp = () => sound.play('warp');
+  sound.frozen(false);
+  sound.flight(0);
   panel();
 }
 
-const num = (x: number) => x.toFixed(1).replace('.', ',');
+/** Sonido de cada cambio de estado. */
+function cues(g: Game) {
+  sound.frozen(g.mode === 'aim' || g.mode === 'hold');
+  if (g.mode !== 'fly') sound.flight(0); else sound.play('launch', g.power());
+  if (g.mode !== 'result') return;
+  const o = g.flight!.outcome!;
+  const effect: Effect = o === 'timeout' ? 'lost' : o;
+  sound.play(effect);
+  if (o === 'hit') for (let i = 0; i < starsFor(g.attempts); i++) sound.play('star', i, 1 + i * 0.22);
+}
+
+const tries = (n: number) => `${n} ${n === 1 ? 'try' : 'tries'}`;
 
 function verdict(g: Game): [string, string] {
   const f = g.flight!, t = g.level.bodies[f.targetIndex];
   const gap = g.last!.gap / (t.r * 2);
-  const miss = gap < 0.1 ? `Rozaste ${t.name}.` : `Pasaste a ${num(gap)} diámetros de ${t.name}.`;
+  const miss = gap < 0.1 ? `You grazed ${t.name}.` : `You missed ${t.name} by ${gap.toFixed(1)} diameters.`;
   switch (f.outcome) {
-    case 'hit': return ['¡Impacto!', `${g.attempts} ${g.attempts === 1 ? 'intento' : 'intentos'}, a ${Math.round(f.impactSpeed)} de velocidad.`];
-    case 'bounce': return ['El blindaje aguanta', `Llegaste a ${Math.round(f.impactSpeed)} y hacen falta ${g.level.shield}.`];
+    case 'hit': return ['Impact!', `${tries(g.attempts)}, hitting at speed ${Math.round(f.impactSpeed)}.`];
+    case 'bounce': return ['The shield held', `You hit at ${Math.round(f.impactSpeed)}. It takes ${g.level.shield}.`];
     case 'crash': {
-      if (f.hitBelt) return ['Te frenaron las rocas', miss];
+      if (f.hitBelt) return ['Stopped by the rocks', miss];
       const b = g.level.bodies[f.struck];
-      return [b.kind === 'sun' ? 'Te tragó el sol' : `Chocaste con ${b.name}`, miss];
+      return [b.kind === 'sun' ? 'Swallowed by the sun' : `You hit ${b.name}`, miss];
     }
-    case 'lost': return ['Te fuiste del sistema', miss];
-    default: return ['El cometa se deshizo', miss];
+    case 'lost': return ['Lost in space', miss];
+    default: return ['The comet melted away', miss];
   }
 }
 
@@ -78,24 +97,24 @@ function panel() {
     const n = starsFor(g.attempts), old = save[g.level.id];
     if (!old || n > old.stars || (n === old.stars && g.attempts < old.attempts)) { save[g.level.id] = { stars: n, attempts: g.attempts }; store(); }
   }
-  $('tries').textContent = `${g.attempts} ${g.attempts === 1 ? 'intento' : 'intentos'}`;
+  $('tries').textContent = tries(g.attempts);
   let title = '', text = '', rate = '';
   const btn: [string, string, boolean?][] = [];
   if (g.mode === 'watch') {
     text = g.level.hint;
-    if (g.attempts) btn.push(['rewind', 'Volver al principio']);
+    if (g.attempts) btn.push(['rewind', 'Rewind to start']);
   } else if (g.mode === 'hold') {
-    text = 'Mismo instante que antes. Arrastra para corregir el tiro.';
-    btn.push(['resume', 'Dejar correr el tiempo']);
+    text = 'Same moment as before. Drag to adjust your shot.';
+    btn.push(['resume', 'Let time run']);
   } else if (g.mode === 'fly') {
-    btn.push(['fast', g.fast ? 'Velocidad normal' : 'Acelerar x3']);
+    btn.push(['fast', g.fast ? 'Normal speed' : 'Speed up x3']);
   } else if (g.mode === 'result') {
     [title, text] = verdict(g);
     if (won) {
       rate = stars(starsFor(g.attempts));
-      if (index < LEVELS.length - 1) btn.push(['next', 'Siguiente sistema', true]);
-      btn.push(['again', 'Repetir'], ['menu', 'Sistemas']);
-    } else btn.push(['retry', 'Reintentar', true], ['rewind', 'Volver al principio']);
+      if (index < LEVELS.length - 1) btn.push(['next', 'Next system', true]);
+      btn.push(['again', 'Play again'], ['menu', 'Systems']);
+    } else btn.push(['retry', 'Try again', true], ['rewind', 'Rewind to start']);
   }
   $('title').textContent = title;
   $('text').textContent = text;
@@ -108,12 +127,16 @@ function panel() {
 function live(g: Game) {
   if (g.mode === 'aim') {
     const deg = ((Math.round((-g.shot.angle * 180) / Math.PI) % 360) + 360) % 360;
-    $('text').textContent = `Ángulo ${deg}° · Potencia ${Math.round(g.power() * 100)} %`;
-  } else if (g.mode === 'fly' && g.level.shield && g.flight) {
+    const k = Math.round(g.power() * 100), now = `${deg}|${k >> 1}`;
+    if (now !== aimed) { aimed = now; sound.play('aim'); }
+    $('text').textContent = `Angle ${deg}° · Power ${k}%`;
+  } else if (g.mode === 'fly' && g.flight) {
+    sound.flight(g.flight.speed);
+    if (!g.level.shield) return;
     const v = g.flight.speed, k = v / g.level.shield;
     $('fill').style.width = `${Math.min(100, k * 75)}%`;
     $('meter').classList.toggle('ok', k >= 1);
-    $('speed').textContent = `Velocidad ${Math.round(v)} de ${g.level.shield}`;
+    $('speed').textContent = `Speed ${Math.round(v)} of ${g.level.shield}`;
   }
 }
 
@@ -136,7 +159,19 @@ const actions: Record<string, () => void> = {
   menu: toMenu,
 };
 
+function switches() {
+  document.querySelectorAll<HTMLButtonElement>('[data-sound]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(sound[b.dataset.sound as 'music' | 'effects']));
+  });
+}
+
 export function start() {
+  document.querySelectorAll<HTMLButtonElement>('[data-sound]').forEach((b) => b.addEventListener('click', () => {
+    sound.toggle(b.dataset.sound as 'music' | 'effects');
+    switches();
+  }));
+  switches();
+  document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button')) sound.play('tap'); });
   bindInput(canvas, () => game);
   window.addEventListener('hashchange', route);
   $('back').addEventListener('click', toMenu);
