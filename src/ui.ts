@@ -117,30 +117,40 @@ function live(g: Game) {
   }
 }
 
+// Cada sistema tiene su #id, así que el botón «atrás» del navegador o de Android vuelve al menú.
+let fromMenu = false;
+function route() {
+  const i = LEVELS.findIndex((l) => l.id === location.hash.slice(1));
+  if (i >= 0) open(i);
+  else { fromMenu = false; menu(); }
+}
+function toMenu() { if (fromMenu) history.back(); else location.replace('#'); }
+
 const actions: Record<string, () => void> = {
   retry: () => game?.retry(),
   rewind: () => game?.rewind(),
   resume: () => game?.resume(),
   fast: () => { if (game) { game.fast = !game.fast; panel(); } },
-  next: () => open(index + 1),
+  next: () => location.replace(`#${LEVELS[index + 1].id}`),
   again: () => open(index),
-  menu,
+  menu: toMenu,
 };
 
 export function start() {
   bindInput(canvas, () => game);
-  $('back').addEventListener('click', menu);
+  window.addEventListener('hashchange', route);
+  $('back').addEventListener('click', toMenu);
   $('acts').addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest('button')?.dataset.a;
     if (a) actions[a]();
   });
   $('levels').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
-    if (b) open(Number(b.dataset.i));
+    if (b) { fromMenu = true; location.hash = LEVELS[Number(b.dataset.i)].id; }
   });
   window.addEventListener('resize', () => { if (!game) previews(); });
   if (import.meta.env.DEV) Object.defineProperty(window, 'game', { get: () => game }); // para las pruebas
-  menu();
+  route();
   let prev = performance.now();
   const frame = (t: number) => {
     if (game) {

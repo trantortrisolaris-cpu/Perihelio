@@ -1,0 +1,62 @@
+name: APK de Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # botón «Run workflow» en la pestaña Actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      # Opcionales: sin ellos se compila un APK de depuración. Ver README.
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: perihelio
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+
+      - name: Compilar el APK
+        working-directory: android
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/perihelio.jks"
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+            type=release
+          else
+            echo "::notice::Sin clave de firma: APK de depuración. Ver README para poder actualizar sin desinstalar."
+            type=debug
+          fi
+          ./gradlew --no-daemon "assemble${type^}"
+          cp "app/build/outputs/apk/$type/app-$type.apk" "$RUNNER_TEMP/perihelio-$VERSION_CODE-$type.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/perihelio-*.apk
+          archive: false # se descarga el .apk tal cual, sin zip
+          if-no-files-found: error

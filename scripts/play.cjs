@@ -64,6 +64,11 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
   const finish = () => page.waitForFunction(() => window.game?.mode === 'result', null, { timeout: 40000 });
   const outcome = () => page.evaluate(() => window.game.flight.outcome);
 
+  await page.locator('#levels button').nth(2).click();
+  await page.waitForFunction(() => window.game);
+  await page.goBack();
+  check(await page.locator('#menu').isVisible() && !(await page.evaluate(() => window.game)), 'atrás vuelve al menú');
+
   // Ciclo de fallar y corregir en el nivel 2.
   await page.locator('#levels button').nth(1).click();
   await page.waitForTimeout(400);
@@ -93,7 +98,9 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
   for (let i = +part; i < n; i += +of) {
     played++;
     await page.locator('#back').click();
+    await page.waitForFunction(() => !window.game);
     await page.locator('#levels button').nth(i).click();
+    await page.waitForFunction(() => window.game);
     const fired = await fire(true, `nivel${i + 1}`);
     if (fired && i === 15) { await page.waitForTimeout(900); await shot('vuelo16'); }
     if (fired && await mode() === 'fly') await page.evaluate(() => { window.game.fast = true; });
@@ -101,11 +108,16 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
     check(fired && await outcome() === 'hit', `nivel ${i + 1} superado`);
     if (i === 0) { await page.waitForTimeout(500); await shot('impacto'); }
   }
+  const id = await page.evaluate(() => window.game.level.id);
   await page.reload();
+  check(await page.evaluate(() => window.game?.level.id) === id, 'recargar mantiene el sistema');
+  await page.locator('#back').click();
+  await page.waitForSelector('#levels canvas');
   check(await page.locator('.stars[aria-label^="3"]').count() === played, 'las estrellas se guardan al recargar');
 
   // Fluidez apuntando con la línea completa, el caso más caro.
   await page.locator('#levels button').nth(1).click();
+  await page.waitForFunction(() => window.game);
   const [cx, cy] = await box();
   await ptr('down', cx, cy);
   const measure = page.evaluate(() => new Promise((r) => { const a = []; let p = performance.now(); const f = (t) => { a.push(t - p); p = t; a.length < 90 ? requestAnimationFrame(f) : r(a.sort((x, y) => x - y)[80]); }; requestAnimationFrame(f); }));
@@ -115,7 +127,9 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'MAL '} [${kind}] ${ms
   await ptr('up');
   if (!mobile) {
     await page.locator('#back').click();
+    await page.waitForFunction(() => !window.game);
     await page.locator('#levels button').nth(0).click();
+    await page.waitForFunction(() => window.game);
     await page.keyboard.press('ArrowLeft');
     check(await mode() === 'aim', 'las flechas apuntan');
     await page.keyboard.press('Space');

@@ -12,3 +12,19 @@ Los niveles son datos en `src/levels/index.ts`. Tras tocar uno, mira `npm run le
 `mediana` es el ancho típico de la zona de acierto, `desviados` qué parte de los aciertos curva la gravedad,
 `zona recta` el mejor tiro recto posible (debe ser casi 0), `recto` cuánto se acierta ignorando la gravedad
 e `instantes` en qué fracción de los momentos hay un tiro cómodo.
+
+## APK de Android
+
+`.github/workflows/android.yml` compila el APK en cada subida a `main`, o a mano desde
+**Actions → APK de Android → Run workflow**. Al terminar, el `.apk` está al final de la página de la ejecución.
+
+Sin configurar nada sale un APK de depuración: se instala, pero cada ejecución usa una clave distinta,
+así que para actualizarlo hay que desinstalar el anterior y se pierde el progreso. Para evitarlo, crea una clave una sola vez:
+
+    keytool -genkeypair -v -keystore perihelio.jks -alias perihelio -keyalg RSA -keysize 2048 -validity 10000
+    base64 -w0 perihelio.jks     # en macOS: base64 -i perihelio.jks
+
+y guarda en **Settings → Secrets and variables → Actions** los secretos `ANDROID_KEYSTORE_BASE64` (la salida del
+segundo comando) y `ANDROID_KEYSTORE_PASSWORD`. Conserva el archivo `.jks` fuera del repositorio.
+
+En local: `npm run build && npx cap sync android && cd android && ./gradlew assembleDebug`.
