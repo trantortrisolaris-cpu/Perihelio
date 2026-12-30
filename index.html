@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Perihelio</title>
+<meta name="claude:search" content="Juego de puzle orbital en español. Lanzas un cometa por sistemas solares inventados y la gravedad de planetas en movimiento curva su camino hasta el planeta rojo. Treinta niveles en seis mundos en los que la línea de trayectoria se acorta hasta desaparecer. Estética de cartel espacial retro en verde petróleo, crema y rojo. Prototipo de juego de gravedad y puntería.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Righteous&display=swap">
+</head>
+<body>
+<main id="menu">
+  <h1>Perihelio</h1>
+  <p><span>Lanza el cometa y deja que la gravedad lo lleve al planeta rojo. Cada sistema te enseña un poco menos del camino.</span></p>
+  <div id="levels"></div>
+</main>
+<main id="play" hidden>
+  <header>
+    <button id="back" aria-label="Volver a los sistemas"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div><div id="name"></div><div id="world"></div></div>
+    <div id="tries"></div>
+  </header>
+  <canvas id="sky" role="img" aria-label="Sistema solar. Con teclado: flechas para apuntar, espacio para lanzar, Escape para cancelar."></canvas>
+  <footer>
+    <div id="result"><div id="title" aria-live="polite"></div><div id="rate"></div></div>
+    <div id="text"></div>
+    <div id="meter" hidden><div><i id="fill"></i></div><span id="speed"></span></div>
+    <div id="acts"></div>
+  </footer>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
