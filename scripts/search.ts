@@ -4,7 +4,7 @@ import { POOL } from '../src/endless';
 import { Ephemeris, MAX_SPEED, type Body, type System } from '../src/sim/physics';
 import { naiveShot, solve, type Report } from '../src/sim/solver';
 
-const RECIPES = ['light', 'dance', 'islands', 'worm', 'giants', 'sling', 'binary'] as const;
+const RECIPES = ['light', 'dance', 'islands', 'worm', 'giants', 'sling', 'binary', 'rift'] as const;
 type Recipe = (typeof RECIPES)[number];
 const [recipe, seed, secs] = process.argv.slice(-3) as [Recipe, string, string];
 if (!RECIPES.includes(recipe)) throw new Error(`Receta: ${RECIPES.join(', ')}`);
@@ -35,6 +35,19 @@ function candidate(): System {
     }
     const sys: System = { start, bodies, pace: 0.35 };
     if (chance(0.8)) sys.belts = [{ a: tRing + 38, mid: face, span: int(7, 13) * 10 }];
+    return sys;
+  }
+
+  if (recipe === 'rift') {
+    // Dos soles dentro del anillo de rocas; a veces, objetivo blindado.
+    const ring = int(212, 232), dir = sign(), r = int(23, 28), size = int(15, 18);
+    const bodies: Body[] = [
+      { kind: 'sun', r: size, a: 42, phase: 0 }, { kind: 'sun', r: size, a: 42, phase: 180 }, target(int(100, 118), int(16, 20)),
+      { kind: 'hole', r, a: ring + int(55, 75), phase: (face + int(30, 150) * sign() + 360) % 360, dir, link: 4 },
+      { kind: 'hole', r, a: ring - 45, phase: int(0, 359), dir, link: 3 },
+    ];
+    const sys: System = { start, bodies, belts: [{ a: ring, mid: face, span: 360 }], pace: 0.45 };
+    if (chance(0.4)) sys.shield = 1; // provisional: se ajusta abajo
     return sys;
   }
 
@@ -113,6 +126,7 @@ while (Date.now() < end) {
   for (let k = 0; k < 40; k++) if (naiveShot(sys, eph, k * 110, MAX_SPEED * (k % 2 ? 1 : 0.8)) === 'hit') easy++;
   if (easy > 1) { no('recto'); continue; }
   const coarse = { times: 6, every: 3.7, speeds: 4, stepDeg: 2, maxSeconds: 12 };
+  const tunnels = recipe === 'worm' || recipe === 'rift';
   let q = solve(sys, coarse);
   if (sys.shield) {
     if (q.goodTimes < 0.65 || q.directWidth > 4) { no('mala base'); continue; }
@@ -125,10 +139,10 @@ while (Date.now() < end) {
   const min = sys.shield || sys.pace ? 0.6 : 0.85;
   if (q.goodTimes < min - 0.25) { no('escaso'); continue; }
   if (q.directWidth > 4 || q.curved < 0.8) { no('zona recta'); continue; }
-  if (recipe === 'worm' && q.warped < 0.85) { no('sin gusano'); continue; }
+  if (tunnels && q.warped < 0.85) { no('sin gusano'); continue; }
   const r = solve(sys, { times: 14, every: 2.9, speeds: 7, stepDeg: 1, maxSeconds: 12 });
   if (r.goodTimes < min || r.directWidth > 3 || r.curved < 0.9
-    || (recipe === 'worm' && r.warped < 0.9)) { no('final'); continue; }
+    || (tunnels && r.warped < 0.9)) { no('final'); continue; }
   emit(r, sys);
 }
 console.error(`${recipe}: ${tried} probados`, JSON.stringify(why));

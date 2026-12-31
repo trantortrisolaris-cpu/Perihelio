@@ -1,4 +1,4 @@
-# Perihelium
+# Perihelion
 
 Juego de puzle orbital para web y Android: lanzas un cometa y la gravedad lo lleva al planeta rojo. Solo se controla el
 lanzamiento (ángulo, fuerza y momento). TypeScript + Canvas 2D + Vite, sin motor de juego; Capacitor para el APK.
@@ -14,13 +14,13 @@ lanzamiento (ángulo, fuerza y momento). TypeScript + Canvas 2D + Vite, sin moto
 - Reintentar vuelve al mismo instante, con la estela del intento anterior a la vista: así se aprende sin línea.
 - Los sistemas son inventados y distintos en cada nivel, y los planetas no paran de moverse.
 - La música es un bucle **pregrabado**; generarla en directo se entrecortaba en el móvil.
-- El nombre es «Perihelium».
+- El nombre es «Perihelion».
 
 ## Comandos
 | | |
 |---|---|
 | `npm run dev` | juego en local |
-| `npm test` | simulación, los 40 niveles y el modo infinito (~30 s) |
+| `npm test` | simulación, los 80 niveles y el modo infinito (~40 s) |
 | `npm run build` | comprueba tipos y genera un único `dist/index.html` |
 | `npm run levels [-- id...]` | tabla de dificultad por nivel |
 
@@ -52,7 +52,7 @@ Con `npx vite --port 5199` en marcha (necesitan Playwright, que no está en `pac
 
 ## Añadir niveles
 1. `npx vite-node scripts/search.ts <receta> <semilla> <segundos> > light.a` busca candidatos ya filtrados.
-   Recetas: `light`, `dance`, `islands` (muchos planetas lentos), `worm`, `giants`, `sling` (blindados), `binary`.
+   Recetas: `light`, `dance`, `islands` (muchos planetas lentos), `worm`, `giants`, `sling` (blindados), `binary`, `rift` (dos soles y un túnel).
 2. Campaña: copia el sistema a `src/levels/index.ts` con nombre, pista e `id` nuevos.
    Modo infinito: `npx vite-node scripts/pool.ts 0 1 <archivos>` los vuelve a medir y emite líneas para `pool.json`.
 3. `npm test`. Si un nivel no llega al listón, **cambia el nivel, no el listón**.

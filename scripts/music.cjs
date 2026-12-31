@@ -29,7 +29,7 @@ const RATE = 44100;
     return { data: btoa(parts.join('')), peak, rms: Math.sqrt(sum / n), seam, loop };
   }, { PAD, RATE });
   await b.close();
-  const raw = `${tmpdir()}/perihelium-music.raw`, out = `${__dirname}/../src/assets/music.mp3`;
+  const raw = `${tmpdir()}/perihelion-music.raw`, out = `${__dirname}/../src/assets/music.mp3`;
   writeFileSync(raw, Buffer.from(r.data, 'base64'));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 's16le', '-ar', RATE, '-ac', 2, '-i', raw, '-codec:a', 'libmp3lame', '-b:a', '80k', '-map_metadata', '-1', out]);
   unlinkSync(raw);

@@ -1,6 +1,6 @@
-# Perihelium (prototipo)
+# Perihelion (prototipo)
 
-Lanza un cometa por sistemas solares inventados hasta estrellarlo en el planeta rojo. 40 niveles en 8 mundos,
+Lanza un cometa por sistemas solares inventados hasta estrellarlo en el planeta rojo. 80 niveles en 9 mundos,
 modo infinito y reto diario. El texto del juego está en inglés. La música es un bucle grabado con `scripts/music.cjs`.
 
 Para entender el código y sus reglas, empieza por `CLAUDE.md`.

@@ -18,7 +18,7 @@ items.forEach(({ kind, sys }, i) => {
   const r = solve(sys, { times: 20, every: STEP, speeds: 7, stepDeg: 1, maxSeconds: 12 });
   const at = r.widths.flatMap((w, k) => (w >= (dense ? 3 : 5) ? [Math.max(0, k * STEP - 2)] : []));
   const ok = r.directWidth <= 4 && r.curved > 0.85 && at.length >= (dense ? 2 : 4)
-    && (!dense || r.multi > 0.35) && (kind !== 'worm' || r.warped > 0.95);
+    && (!dense || r.multi > 0.35) && ((kind !== 'worm' && kind !== 'rift') || r.warped > 0.95);
   if (ok) console.log(JSON.stringify({ kind, at, sys })); else bad++;
 });
 console.error(`parte ${part}: ${bad} descartados`);
